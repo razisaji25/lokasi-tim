@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f6feb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lokasi Tim">
+<title>Bagikan Lokasi</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --kartu: #ffffff; --teks: #1b2430; --redup: #5b6675; --garis: #dde3ea;
+    --utama: #1f6feb; --hijau: #1a7f37; --hijau-muda: #dcf3e2; --merah: #c62828; --kuning: #9a6700;
+    --kuning-muda: #fff4d6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--teks);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; }
+  .sub { color: var(--redup); margin: 0 0 18px; font-size: 15px; }
+  .kartu {
+    background: var(--kartu); border: 1px solid var(--garis); border-radius: 14px;
+    padding: 18px 16px; margin-bottom: 14px;
+  }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input {
+    width: 100%; font: inherit; padding: 12px; border: 1px solid #c6ced8; border-radius: 10px;
+    background: #fff; color: var(--teks);
+  }
+  input:focus { outline: 2px solid var(--utama); outline-offset: 1px; border-color: transparent; }
+  .catatan { font-size: 14px; color: var(--redup); margin: 14px 0 0; }
+  button {
+    width: 100%; font: inherit; font-weight: 700; padding: 14px; border-radius: 12px;
+    border: 0; cursor: pointer; margin-top: 16px;
+  }
+  .btn-utama { background: var(--utama); color: #fff; }
+  .btn-utama:disabled { opacity: .6; cursor: wait; }
+  .btn-berhenti { background: #fff; color: var(--merah); border: 2px solid var(--merah); }
+  .status-besar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .titik {
+    width: 18px; height: 18px; border-radius: 50%; background: var(--hijau); flex: none;
+    box-shadow: 0 0 0 0 rgba(26,127,55,.5); animation: denyut 1.8s infinite;
+  }
+  .titik.jeda { background: var(--kuning); animation: none; }
+  @keyframes denyut {
+    0% { box-shadow: 0 0 0 0 rgba(26,127,55,.45); }
+    70% { box-shadow: 0 0 0 14px rgba(26,127,55,0); }
+    100% { box-shadow: 0 0 0 0 rgba(26,127,55,0); }
+  }
+  .status-besar strong { font-size: 18px; display: block; }
+  .status-besar span { color: var(--redup); font-size: 14px; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 15px; }
+  dt { color: var(--redup); }
+  dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .info { background: var(--hijau-muda); border-radius: 10px; padding: 12px; font-size: 14px; margin-top: 14px; }
+  .peringatan { background: var(--kuning-muda); color: #5c4400; border-radius: 10px; padding: 12px; font-size: 14px; }
+  .galat { background: #fde7e7; color: #8a1c1c; border-radius: 10px; padding: 12px; font-size: 14px; }
+  .tersembunyi { display: none !important; }
+  a { color: var(--utama); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bagikan Lokasi</h1>
+  <p class="sub">Lokasi HP ini dikirim ke admin tim selama halaman ini terbuka.</p>
+
+  <div id="kotakGalat" class="galat tersembunyi" role="alert"></div>
+
+  <!-- FORM AWAL -->
+  <section id="bagianForm" class="kartu">
+    <label for="inNama">Nama Anda</label>
+    <input id="inNama" autocomplete="name" maxlength="60" placeholder="contoh: Budi Santoso">
+
+    <label for="inPerangkat">Nama perangkat</label>
+    <input id="inPerangkat" maxlength="60" placeholder="contoh: HP Samsung A54">
+
+    <label for="inKode">Kode tim</label>
+    <input id="inKode" maxlength="60" autocomplete="off" placeholder="didapat dari admin">
+
+    <p class="catatan">
+      Dengan menekan tombol di bawah, Anda setuju lokasi HP ini dibagikan ke admin tim.
+      HP akan meminta izin lokasi. Anda bisa berhenti kapan saja.
+    </p>
+    <button id="btnMulai" class="btn-utama" type="button">Mulai bagikan lokasi</button>
+  </section>
+
+  <!-- STATUS SAAT BERBAGI -->
+  <section id="bagianAktif" class="kartu tersembunyi">
+    <div class="status-besar">
+      <div id="titikStatus" class="titik"></div>
+      <div>
+        <strong id="judulStatus">Lokasi sedang dibagikan</strong>
+        <span id="namaAktif"></span>
+      </div>
+    </div>
+    <dl>
+      <dt>Terakhir terkirim</dt><dd id="vTerkirim">–</dd>
+      <dt>Akurasi GPS</dt><dd id="vAkurasi">–</dd>
+      <dt>Koordinat</dt><dd id="vKoordinat">–</dd>
+      <dt>Menunggu sinyal</dt><dd id="vAntrean">0 titik</dd>
+      <dt>Layar</dt><dd id="vLayar">–</dd>
+    </dl>
+    <div id="kotakPeringatan" class="peringatan tersembunyi" style="margin-top:14px"></div>
+    <div class="info">
+      Biarkan halaman ini <b>tetap terbuka</b> (jangan pindah ke aplikasi lain atau mengunci layar).
+      Kalau sinyal hilang, lokasi disimpan dulu di HP lalu dikirim otomatis saat sinyal kembali.
+      <span id="tipsLayar" class="tersembunyi"><br><br>HP ini tidak mengizinkan halaman menjaga layar tetap menyala.
+      Atur sendiri lewat <b>Pengaturan &gt; Layar &gt; Waktu layar mati</b> ke waktu yang lama.</span>
+    </div>
+    <button id="btnBerhenti" class="btn-berhenti" type="button">Berhenti berbagi</button>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  // ===== Pengaturan pengiriman =====
+  var CEK_DETIK = 30;          // seberapa sering posisi dicek
+  var DETAK_DETIK = 120;       // kirim minimal tiap 2 menit walau diam
+  var JARAK_MIN_M = 20;        // kirim lebih cepat kalau pindah >= 20 m
+  var MAKS_ANTREAN = 2000;     // titik yang boleh menunggu sinyal
+  var KUNCI = 'lokasiTim.v1';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var simpanan = baca(KUNCI) || {};
+  if (!simpanan.id) simpanan.id = 'hp-' + acak();
+  tulis(KUNCI, simpanan);
+
+  var antrean = baca(KUNCI + '.antrean') || [];
+  var pengatur = null, kunciLayar = null, levelBaterai = null;
+  var titikTerkirim = null, waktuTerkirim = null, sedangKirim = false, aktif = false;
+
+  $('inNama').value = simpanan.nama || '';
+  $('inPerangkat').value = simpanan.perangkat || '';
+  $('inKode').value = simpanan.kode || '';
+  if (simpanan.aktif) $('btnMulai').textContent = 'Lanjutkan berbagi lokasi';
+
+  $('btnMulai').addEventListener('click', mulai);
+  $('btnBerhenti').addEventListener('click', function () { berhenti(); });
+
+  if (typeof window.panggilApi !== 'function') {
+    tampilkanGalat('File config.js tidak ditemukan. Hubungi admin.');
+    $('btnMulai').disabled = true;
+    return;
+  }
+  if (!/^https:\/\//.test(location.href) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(location.href)) {
+    tampilkanGalat('Halaman ini harus dibuka lewat alamat https:// agar lokasi bisa dibaca.');
+  }
+
+  // Baterai (tidak semua HP mendukung)
+  try {
+    if (navigator.getBattery) {
+      navigator.getBattery().then(function (b) {
+        levelBaterai = Math.round(b.level * 100);
+        b.addEventListener('levelchange', function () { levelBaterai = Math.round(b.level * 100); });
+      }).catch(function () {});
+    }
+  } catch (e) {}
+
+  // Kirim sisa antrean kalau ada dari sesi sebelumnya
+  if (antrean.length && simpanan.kode) kirimAntrean();
+  tampilkanAntrean();
+
+  window.addEventListener('online', kirimAntrean);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && aktif) {
+      mintaKunciLayar();
+      cekPosisi(false);
+    }
+  });
+  setInterval(perbaruiWaktuRelatif, 5000);
+
+  function mulai() {
+    sembunyikanGalat();
+    var nama = $('inNama').value.trim();
+    var perangkat = $('inPerangkat').value.trim();
+    var kode = $('inKode').value.trim();
+    if (!nama || !perangkat || !kode) {
+      tampilkanGalat('Isi nama, nama perangkat, dan kode tim dulu.');
+      return;
+    }
+    if (!('geolocation' in navigator)) {
+      tampilkanGalat('Browser ini tidak mendukung lokasi. Coba buka link ini di Chrome atau Safari.');
+      return;
+    }
+    simpanan.nama = nama; simpanan.perangkat = perangkat; simpanan.kode = kode;
+    tulis(KUNCI, simpanan);
+
+    $('btnMulai').disabled = true;
+    $('btnMulai').textContent = 'Meminta izin lokasi…';
+
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      aktif = true;
+      simpanan.aktif = true; tulis(KUNCI, simpanan);
+      tampilkanAktif(true);
+      prosesPosisi(pos, true);
+      clearInterval(pengatur);
+      pengatur = setInterval(function () { cekPosisi(false); }, CEK_DETIK * 1000);
+      mintaKunciLayar();
+    }, function (err) {
+      $('btnMulai').disabled = false;
+      $('btnMulai').textContent = 'Mulai bagikan lokasi';
+      tampilkanGalat(pesanGalatLokasi(err));
+    }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
+  }
+
+  function berhenti(pesan) {
+    aktif = false;
+    clearInterval(pengatur); pengatur = null;
+    lepasKunciLayar();
+    simpanan.aktif = false; tulis(KUNCI, simpanan);
+    tampilkanAktif(false);
+    $('btnMulai').disabled = false;
+    $('btnMulai').textContent = 'Mulai bagikan lokasi';
+    if (pesan) tampilkanGalat(pesan);
+    kirimAntrean(); // kirim sisa titik yang sudah terekam
+  }
+
+  function cekPosisi(paksa) {
+    if (!aktif) return;
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      sembunyikanPeringatan();
+      prosesPosisi(pos, paksa);
+    }, function (err) {
+      if (err.code === 1) {
+        berhenti('Izin lokasi dicabut. ' + pesanGalatLokasi(err));
+      } else {
+        tampilkanPeringatan(pesanGalatLokasi(err) + ' Akan dicoba lagi otomatis.');
+      }
+    }, { enableHighAccuracy: true, timeout: 25000, maximumAge: 5000 });
+  }
+
+  function prosesPosisi(pos, paksa) {
+    if (!aktif) return;
+    var c = pos.coords;
+    var titik = {
+      id: simpanan.id, nama: simpanan.nama, perangkat: simpanan.perangkat,
+      lat: c.latitude, lng: c.longitude,
+      acc: c.accuracy != null ? Math.round(c.accuracy) : null,
+      baterai: levelBaterai,
+      t: pos.timestamp || Date.now()
+    };
+    $('vAkurasi').textContent = titik.acc != null ? '± ' + titik.acc + ' m' : '–';
+    $('vKoordinat').textContent = titik.lat.toFixed(5) + ', ' + titik.lng.toFixed(5);
+
+    var perluKirim = paksa || !titikTerkirim ||
+      (titik.t - titikTerkirim.t) >= DETAK_DETIK * 1000 ||
+      jarakMeter(titikTerkirim, titik) >= Math.max(JARAK_MIN_M, titik.acc || 0);
+
+    if (perluKirim) {
+      antrean.push(titik);
+      if (antrean.length > MAKS_ANTREAN) antrean = antrean.slice(-MAKS_ANTREAN);
+      titikTerkirim = titik;
+      tulis(KUNCI + '.antrean', antrean);
+      tampilkanAntrean();
+    }
+    kirimAntrean();
+  }
+
+  function kirimAntrean() {
+    if (sedangKirim || !antrean.length || !simpanan.kode) return;
+    sedangKirim = true;
+    var paket = antrean.slice(0, 200);
+    window.panggilApi('kirim', { kode: simpanan.kode, daftar: paket })
+      .then(function () {
+        antrean.splice(0, paket.length);
+        tulis(KUNCI + '.antrean', antrean);
+        sedangKirim = false;
+        waktuTerkirim = Date.now();
+        tampilkanAntrean();
+        perbaruiWaktuRelatif();
+        sembunyikanPeringatan();
+        if (antrean.length) kirimAntrean();
+      })
+      .catch(function (err) {
+        sedangKirim = false;
+        var pesan = (err && err.message) || String(err);
+        if (/Kode tim salah/i.test(pesan)) {
+          antrean = []; tulis(KUNCI + '.antrean', antrean); tampilkanAntrean();
+          berhenti('Kode tim salah. Tanyakan kode yang benar ke admin, lalu mulai lagi.');
+        } else if (/setup|GANTI|PIN_ADMIN|config\.js/i.test(pesan)) {
+          berhenti('Aplikasi belum selesai disiapkan admin: ' + pesan);
+        } else if (aktif) {
+          tampilkanPeringatan(pesan + ' Lokasi disimpan dulu di HP dan akan dikirim otomatis.');
+        }
+      });
+  }
+
+  // ===== Layar tetap menyala (jika browser mengizinkan) =====
+  function mintaKunciLayar() {
+    try {
+      if (!('wakeLock' in navigator)) { tampilkanLayar(false); return; }
+      if (kunciLayar) return;
+      navigator.wakeLock.request('screen').then(function (k) {
+        kunciLayar = k;
+        tampilkanLayar(true);
+        k.addEventListener('release', function () { kunciLayar = null; if (aktif) tampilkanLayar(false); });
+      }).catch(function () { tampilkanLayar(false); });
+    } catch (e) { tampilkanLayar(false); }
+  }
+  function lepasKunciLayar() {
+    try { if (kunciLayar) kunciLayar.release(); } catch (e) {}
+    kunciLayar = null;
+  }
+  function tampilkanLayar(ya) {
+    $('vLayar').textContent = ya ? 'Dijaga tetap menyala' : 'Atur manual (lihat catatan)';
+    $('tipsLayar').classList.toggle('tersembunyi', ya);
+  }
+
+  // ===== Tampilan =====
+  function tampilkanAktif(ya) {
+    $('bagianForm').classList.toggle('tersembunyi', ya);
+    $('bagianAktif').classList.toggle('tersembunyi', !ya);
+    $('namaAktif').textContent = simpanan.nama + ' · ' + simpanan.perangkat;
+    if (!ya) sembunyikanPeringatan();
+  }
+  function tampilkanAntrean() {
+    $('vAntrean').textContent = antrean.length + ' titik';
+  }
+  function perbaruiWaktuRelatif() {
+    if (!waktuTerkirim) return;
+    var d = Math.round((Date.now() - waktuTerkirim) / 1000);
+    var teks = d < 10 ? 'baru saja' : d < 60 ? d + ' detik lalu' : Math.floor(d / 60) + ' menit lalu';
+    $('vTerkirim').textContent = teks + ' (' + jam(waktuTerkirim) + ')';
+  }
+  function tampilkanGalat(p) { $('kotakGalat').textContent = p; $('kotakGalat').classList.remove('tersembunyi'); }
+  function sembunyikanGalat() { $('kotakGalat').classList.add('tersembunyi'); }
+  function tampilkanPeringatan(p) {
+    $('kotakPeringatan').textContent = p; $('kotakPeringatan').classList.remove('tersembunyi');
+    $('titikStatus').classList.add('jeda');
+  }
+  function sembunyikanPeringatan() {
+    $('kotakPeringatan').classList.add('tersembunyi');
+    $('titikStatus').classList.remove('jeda');
+  }
+
+  function pesanGalatLokasi(err) {
+    if (!err) return 'Lokasi tidak bisa dibaca.';
+    if (err.code === 1) return 'Izin lokasi ditolak. Buka pengaturan browser > Izin situs > Lokasi, pilih "Izinkan", lalu coba lagi.';
+    if (err.code === 2) return 'Lokasi belum terbaca. Pastikan GPS/Lokasi HP menyala.';
+    if (err.code === 3) return 'GPS terlalu lama merespons.';
+    return 'Lokasi tidak bisa dibaca.';
+  }
+
+  // ===== Utilitas =====
+  function jarakMeter(a, b) {
+    var R = 6371000, rad = Math.PI / 180;
+    var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  function jam(ms) {
+    var d = new Date(ms), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+  function acak() {
+    try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    var s = '';
+    for (var i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
+    return s;
+  }
+  function baca(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function tulis(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Lokasi Tim</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --bg: #f4f6f8; --kartu: #fff; --teks: #1b2430; --redup: #5b6675; --garis: #dde3ea;
+    --utama: #1f6feb; --aktif: #1a7f37; --baru: #d29922; --mati: #8c959f; --merah: #c62828;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--teks);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header.atas {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    background: var(--kartu); border-bottom: 1px solid var(--garis); position: sticky; top: 0; z-index: 1000;
+  }
+  header.atas h1 { font-size: 17px; margin: 0; flex: 1; }
+  #infoSegar { color: var(--redup); font-size: 13px; white-space: nowrap; }
+  .btn {
+    font: inherit; font-weight: 600; padding: 9px 14px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--garis); background: #fff; color: var(--teks);
+  }
+  .btn-utama { background: var(--utama); color: #fff; border-color: var(--utama); }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .isi { display: flex; flex-direction: column; }
+  #peta { height: 55vh; min-height: 300px; background: #e5e9ee; }
+  .panel { background: var(--kartu); }
+  @media (min-width: 900px) {
+    .isi { display: grid; grid-template-columns: 1fr 390px; height: calc(100vh - 57px); }
+    #peta { height: 100%; }
+    .panel { overflow-y: auto; border-left: 1px solid var(--garis); }
+  }
+  nav.tab { display: flex; border-bottom: 1px solid var(--garis); position: sticky; top: 0; background: #fff; z-index: 5; }
+  nav.tab button {
+    flex: 1; font: inherit; font-weight: 600; padding: 12px 6px; background: none; border: 0;
+    border-bottom: 3px solid transparent; color: var(--redup); cursor: pointer;
+  }
+  nav.tab button[aria-selected="true"] { color: var(--utama); border-bottom-color: var(--utama); }
+  .isi-tab { padding: 14px; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--redup); margin-bottom: 10px; }
+  .legenda span::before {
+    content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 5px; vertical-align: -1px; background: var(--warna);
+  }
+  ul.daftar { list-style: none; margin: 0; padding: 0; }
+  ul.daftar li {
+    display: flex; gap: 10px; align-items: flex-start; padding: 11px 4px; border-bottom: 1px solid var(--garis);
+    cursor: pointer;
+  }
+  ul.daftar li:hover { background: #f7f9fb; }
+  .bulat { width: 12px; height: 12px; border-radius: 50%; margin-top: 5px; flex: none; }
+  .nama { font-weight: 700; }
+  .kecil { font-size: 13px; color: var(--redup); }
+  .aksi-li { margin-left: auto; flex: none; }
+  .aksi-li .btn { padding: 6px 10px; font-size: 13px; }
+  label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 5px; }
+  label.cek { display: flex; gap: 8px; align-items: center; font-weight: 500; }
+  select, input[type=date], input[type=text], input[type=password] {
+    width: 100%; font: inherit; padding: 10px; border: 1px solid #c6ced8; border-radius: 10px; background: #fff; color: var(--teks);
+  }
+  .baris2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tombol-baris { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .tombol-baris .btn { flex: 1; }
+  .ringkas { margin-top: 14px; background: #f1f5fb; border-radius: 10px; padding: 12px; font-size: 14px; }
+  .ringkas b { font-variant-numeric: tabular-nums; }
+  .galat { background: #fde7e7; color: #8a1c1c; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 12px; }
+  .kosong { color: var(--redup); padding: 18px 4px; }
+  hr { border: 0; border-top: 1px solid var(--garis); margin: 18px 0; }
+  .salin { display: flex; gap: 8px; }
+  .salin input { flex: 1; font-size: 13px; }
+  .tersembunyi { display: none !important; }
+  /* Layar PIN */
+  #layarPin {
+    position: fixed; inset: 0; z-index: 2000; background: rgba(15,23,32,.55);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  #layarPin .kotak { background: #fff; border-radius: 16px; padding: 22px 18px; width: 100%; max-width: 360px; }
+  #layarPin h2 { margin: 0 0 4px; font-size: 19px; }
+  .label-peta {
+    background: rgba(255,255,255,.92); border: 0; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+    font-weight: 600; font-size: 12px; padding: 2px 6px; color: #1b2430;
+  }
+  .label-peta::before { display: none; }
+</style>
+</head>
+<body>
+<header class="atas">
+  <h1>Lokasi Tim</h1>
+  <span id="infoSegar">–</span>
+  <button id="btnSegar" class="btn" type="button" title="Muat ulang data">Segarkan</button>
+</header>
+
+<div class="isi">
+  <div id="peta" role="region" aria-label="Peta lokasi"></div>
+
+  <aside class="panel">
+    <nav class="tab" role="tablist">
+      <button type="button" role="tab" data-tab="perangkat" aria-selected="true">Perangkat <span id="jmlPerangkat"></span></button>
+      <button type="button" role="tab" data-tab="rute" aria-selected="false">Rute</button>
+      <button type="button" role="tab" data-tab="excel" aria-selected="false">Excel &amp; Link</button>
+    </nav>
+
+    <!-- TAB PERANGKAT -->
+    <section id="tab-perangkat" class="isi-tab">
+      <div class="legenda">
+        <span style="--warna:var(--aktif)">Aktif (≤ 3 menit)</span>
+        <span style="--warna:var(--baru)">≤ 30 menit</span>
+        <span style="--warna:var(--mati)">Tidak aktif</span>
+      </div>
+      <ul id="daftarPerangkat" class="daftar"></ul>
+      <div class="tombol-baris"><button id="btnSemua" class="btn" type="button">Tampilkan semua di peta</button></div>
+    </section>
+
+    <!-- TAB RUTE -->
+    <section id="tab-rute" class="isi-tab tersembunyi">
+      <label for="ruteAlat">Perangkat</label>
+      <select id="ruteAlat"></select>
+      <label for="ruteTanggal">Tanggal</label>
+      <input id="ruteTanggal" type="date">
+      <label class="cek"><input id="ruteSaring" type="checkbox" checked> Abaikan titik dengan akurasi buruk (&gt; 100 m)</label>
+      <div class="tombol-baris">
+        <button id="btnRute" class="btn btn-utama" type="button">Tampilkan rute</button>
+        <button id="btnHapusRute" class="btn" type="button">Hapus rute</button>
+      </div>
+      <div id="ringkasRute" class="ringkas tersembunyi"></div>
+      <div id="galatRute" class="galat tersembunyi"></div>
+    </section>
+
+    <!-- TAB EXCEL & LINK -->
+    <section id="tab-excel" class="isi-tab tersembunyi">
+      <div class="baris2">
+        <div><label for="exMulai">Dari tanggal</label><input id="exMulai" type="date"></div>
+        <div><label for="exAkhir">Sampai tanggal</label><input id="exAkhir" type="date"></div>
+      </div>
+      <label for="exAlat">Perangkat</label>
+      <select id="exAlat"></select>
+      <div class="tombol-baris"><button id="btnExcel" class="btn btn-utama" type="button">Download Excel</button></div>
+      <p class="kecil">Isi file: Riwayat (semua titik), Ringkasan Harian (jarak &amp; jam per orang), Posisi Terakhir.</p>
+      <div id="galatExcel" class="galat tersembunyi"></div>
+      <p class="kecil">Data mentah juga ada di <a id="linkSheet" href="#" target="_blank" rel="noopener">Google Sheet</a> (File &gt; Download &gt; Excel).</p>
+
+      <hr>
+      <label for="linkLapor">Link untuk HP tim</label>
+      <div class="salin">
+        <input id="linkLapor" type="text" readonly>
+        <button id="btnSalin" class="btn" type="button">Salin</button>
+      </div>
+      <p class="kecil">Kirim link ini ke anggota tim, bersama kode tim secara terpisah. Mereka buka di browser HP, isi nama, lalu tekan "Mulai bagikan lokasi".</p>
+    </section>
+  </aside>
+</div>
+
+<!-- LAYAR PIN -->
+<div id="layarPin">
+  <form class="kotak" id="formPin">
+    <h2>Masuk dashboard</h2>
+    <p class="kecil" style="margin:0 0 12px">Masukkan PIN admin.</p>
+    <input id="inPin" type="password" autocomplete="current-password" placeholder="PIN admin">
+    <div id="galatPin" class="galat tersembunyi"></div>
+    <div class="tombol-baris"><button id="btnMasuk" class="btn btn-utama" type="submit">Masuk</button></div>
+  </form>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<script>
+(function () {
+  var SEGAR_DETIK = 30;
+  var BATAS_AKTIF = 3 * 60 * 1000;
+  var BATAS_BARU = 30 * 60 * 1000;
+  var AKURASI_MAKS = 100;
+  var WARNA = { aktif: '#1a7f37', baru: '#d29922', mati: '#8c959f' };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var pin = sessionStorage.getItem('pinLokasi') || '';
+  var dataTerakhir = null, selisihJam = 0, sudahPas = false, pengatur = null;
+  var penanda = {}, lingkarAkurasi = null, lapisRute = null;
+
+  // ===== Peta =====
+  var peta = L.map('peta', { zoomControl: true }).setView([-2.5, 117.5], 5);
+  var jalan = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; OpenStreetMap'
+  }).addTo(peta);
+  var satelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: 'Citra &copy; Esri'
+  });
+  L.control.layers({ 'Peta jalan': jalan, 'Satelit': satelit }, null, { position: 'topright' }).addTo(peta);
+  var lapisPenanda = L.layerGroup().addTo(peta);
+
+  // ===== Tanggal default =====
+  var hariIni = tglInput(new Date());
+  $('ruteTanggal').value = hariIni;
+  $('exMulai').value = hariIni;
+  $('exAkhir').value = hariIni;
+
+  // ===== Tab =====
+  Array.prototype.forEach.call(document.querySelectorAll('nav.tab button'), function (b) {
+    b.addEventListener('click', function () { bukaTab(b.getAttribute('data-tab')); });
+  });
+  function bukaTab(nama) {
+    Array.prototype.forEach.call(document.querySelectorAll('nav.tab button'), function (b) {
+      b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === nama));
+    });
+    ['perangkat', 'rute', 'excel'].forEach(function (t) {
+      $('tab-' + t).classList.toggle('tersembunyi', t !== nama);
+    });
+  }
+
+  // ===== Login PIN =====
+  $('formPin').addEventListener('submit', function (e) {
+    e.preventDefault();
+    pin = $('inPin').value;
+    if (!pin) return;
+    $('btnMasuk').disabled = true;
+    muatPosisi(true);
+  });
+  if (pin) { $('layarPin').classList.add('tersembunyi'); muatPosisi(true); }
+  else setTimeout(function () { $('inPin').focus(); }, 50);
+
+  $('btnSegar').addEventListener('click', function () { muatPosisi(false); });
+  $('btnSemua').addEventListener('click', pasSemua);
+  $('btnRute').addEventListener('click', tampilkanRute);
+  $('btnHapusRute').addEventListener('click', hapusRute);
+  $('btnExcel').addEventListener('click', unduhExcel);
+  $('btnSalin').addEventListener('click', salinLink);
+
+  // ===== Ambil posisi terkini =====
+  function muatPosisi(dariLogin) {
+    $('infoSegar').textContent = 'Memuat…';
+    panggil('posisi', { pin: pin }, function (res) {
+      sessionStorage.setItem('pinLokasi', pin);
+      $('layarPin').classList.add('tersembunyi');
+      $('btnMasuk').disabled = false;
+      dataTerakhir = res;
+      selisihJam = res.sekarang - Date.now();
+      $('linkLapor').value = new URL('./', location.href).href;
+      $('linkSheet').href = /^https:\/\//.test(res.urlSheet || '') ? res.urlSheet : '#';
+      gambarPerangkat();
+      $('infoSegar').textContent = 'Diperbarui ' + jam(Date.now());
+      if (!pengatur) {
+        pengatur = setInterval(function () {
+          if (document.visibilityState === 'visible') muatPosisi(false);
+        }, SEGAR_DETIK * 1000);
+      }
+    }, function (pesan) {
+      $('btnMasuk').disabled = false;
+      $('infoSegar').textContent = 'Gagal memuat';
+      $('infoSegar').title = pesan;
+      var masihDiLayarPin = !$('layarPin').classList.contains('tersembunyi');
+      if (/PIN|percobaan|setup|GANTI|config\.js/i.test(pesan)) {
+        sessionStorage.removeItem('pinLokasi');
+        clearInterval(pengatur); pengatur = null;
+        $('layarPin').classList.remove('tersembunyi');
+        masihDiLayarPin = true;
+      }
+      if (masihDiLayarPin) {
+        $('galatPin').textContent = pesan;
+        $('galatPin').classList.remove('tersembunyi');
+      }
+    });
+  }
+
+  function statusDari(p) {
+    if (p.t == null) return 'mati';
+    var umur = Date.now() + selisihJam - p.t;
+    return umur <= BATAS_AKTIF ? 'aktif' : umur <= BATAS_BARU ? 'baru' : 'mati';
+  }
+
+  function gambarPerangkat() {
+    var daftar = (dataTerakhir.perangkat || []).slice().sort(function (a, b) {
+      var urut = { aktif: 0, baru: 1, mati: 2 };
+      return (urut[statusDari(a)] - urut[statusDari(b)]) || a.nama.localeCompare(b.nama);
+    });
+    $('jmlPerangkat').textContent = '(' + daftar.length + ')';
+
+    // Daftar
+    var ul = $('daftarPerangkat');
+    ul.textContent = '';
+    if (!daftar.length) {
+      var li0 = document.createElement('li');
+      li0.className = 'kosong';
+      li0.textContent = 'Belum ada perangkat. Kirim "Link untuk HP tim" (tab Excel & Link) ke anggota tim.';
+      ul.appendChild(li0);
+    }
+    daftar.forEach(function (p) {
+      var st = statusDari(p);
+      var li = document.createElement('li');
+      var bulat = document.createElement('span');
+      bulat.className = 'bulat'; bulat.style.background = WARNA[st];
+      var isi = document.createElement('div');
+      var nama = document.createElement('div'); nama.className = 'nama'; nama.textContent = p.nama || '(tanpa nama)';
+      var info1 = document.createElement('div'); info1.className = 'kecil';
+      info1.textContent = p.perangkat + (p.baterai != null ? ' · baterai ' + p.baterai + '%' : '');
+      var info2 = document.createElement('div'); info2.className = 'kecil';
+      info2.textContent = sejak(p.t) + (p.acc != null ? ' · ± ' + p.acc + ' m' : '');
+      isi.appendChild(nama); isi.appendChild(info1); isi.appendChild(info2);
+      var aksi = document.createElement('div'); aksi.className = 'aksi-li';
+      var btnR = document.createElement('button'); btnR.type = 'button'; btnR.className = 'btn'; btnR.textContent = 'Rute';
+      btnR.addEventListener('click', function (e) {
+        e.stopPropagation();
+        $('ruteAlat').value = p.id;
+        bukaTab('rute');
+        tampilkanRute();
+      });
+      aksi.appendChild(btnR);
+      li.appendChild(bulat); li.appendChild(isi); li.appendChild(aksi);
+      li.addEventListener('click', function () { fokusKe(p.id); });
+      ul.appendChild(li);
+    });
+
+    // Penanda di peta
+    var adaId = {};
+    daftar.forEach(function (p) {
+      if (!isFinite(p.lat) || !isFinite(p.lng)) return;
+      adaId[p.id] = true;
+      var st = statusDari(p);
+      var m = penanda[p.id];
+      if (!m) {
+        m = L.circleMarker([p.lat, p.lng], { radius: 9, weight: 3, color: '#fff', fillOpacity: 1 });
+        m.bindTooltip('', { permanent: true, direction: 'top', offset: [0, -10], className: 'label-peta' });
+        m.bindPopup('');
+        m.addTo(lapisPenanda);
+        penanda[p.id] = m;
+      }
+      m.setLatLng([p.lat, p.lng]);
+      m.setStyle({ fillColor: WARNA[st] });
+      m.setTooltipContent(esc(p.nama || '?'));
+      m.setPopupContent(isiPopup(p));
+      m._dataPerangkat = p;
+    });
+    Object.keys(penanda).forEach(function (id) {
+      if (!adaId[id]) { lapisPenanda.removeLayer(penanda[id]); delete penanda[id]; }
+    });
+
+    isiPilihan($('ruteAlat'), daftar, false);
+    isiPilihan($('exAlat'), daftar, true);
+
+    if (!sudahPas && daftar.length) { pasSemua(); sudahPas = true; }
+  }
+
+  function isiPopup(p) {
+    var link = 'https://maps.google.com/?q=' + Number(p.lat).toFixed(6) + ',' + Number(p.lng).toFixed(6);
+    return '<b>' + esc(p.nama) + '</b><br>' + esc(p.perangkat) +
+      '<br>' + esc(sejak(p.t)) + ' (' + esc(tglJam(p.t)) + ')' +
+      (p.acc != null ? '<br>Akurasi ± ' + esc(p.acc) + ' m' : '') +
+      (p.baterai != null ? '<br>Baterai ' + esc(p.baterai) + '%' : '') +
+      '<br><a href="' + link + '" target="_blank" rel="noopener">Buka di Google Maps</a>';
+  }
+
+  function fokusKe(id) {
+    var m = penanda[id];
+    if (!m) return;
+    var p = m._dataPerangkat;
+    if (lingkarAkurasi) peta.removeLayer(lingkarAkurasi);
+    if (p.acc) {
+      lingkarAkurasi = L.circle([p.lat, p.lng], { radius: p.acc, color: '#1f6feb', weight: 1, fillOpacity: .08 }).addTo(peta);
+    }
+    peta.setView(m.getLatLng(), Math.max(peta.getZoom(), 16));
+    m.openPopup();
+    if (window.innerWidth < 900) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function pasSemua() {
+    var titik = Object.keys(penanda).map(function (id) { return penanda[id].getLatLng(); });
+    if (!titik.length) return;
+    if (titik.length === 1) peta.setView(titik[0], 15);
+    else peta.fitBounds(L.latLngBounds(titik), { padding: [40, 40], maxZoom: 16 });
+  }
+
+  function isiPilihan(sel, daftar, denganSemua) {
+    var lama = sel.value;
+    sel.textContent = '';
+    if (denganSemua) sel.appendChild(new Option('Semua perangkat', ''));
+    daftar.forEach(function (p) { sel.appendChild(new Option(p.nama + ' — ' + p.perangkat, p.id)); });
+    if (lama && Array.prototype.some.call(sel.options, function (o) { return o.value === lama; })) sel.value = lama;
+  }
+
+  // ===== Rute =====
+  function tampilkanRute() {
+    sembunyikan('galatRute');
+    var id = $('ruteAlat').value;
+    if (!id) { tampil('galatRute', 'Belum ada perangkat untuk dipilih.'); return; }
+    var tgl = $('ruteTanggal').value;
+    if (!tgl) { tampil('galatRute', 'Pilih tanggal dulu.'); return; }
+    var mulai = awalHari(tgl), akhir = mulai + 24 * 3600 * 1000 - 1;
+    $('btnRute').disabled = true;
+    $('btnRute').textContent = 'Memuat…';
+    panggil('riwayat', { pin: pin, id: id, mulai: mulai, akhir: akhir }, function (res) {
+      $('btnRute').disabled = false; $('btnRute').textContent = 'Tampilkan rute';
+      gambarRute(res.titik, $('ruteSaring').checked, res.terpotong);
+    }, function (pesan) {
+      $('btnRute').disabled = false; $('btnRute').textContent = 'Tampilkan rute';
+      tampil('galatRute', pesan);
+    });
+  }
+
+  function gambarRute(semua, saring, terpotong) {
+    hapusRute();
+    var titik = saring ? semua.filter(function (p) { return p.acc == null || p.acc <= AKURASI_MAKS; }) : semua;
+    var dibuang = semua.length - titik.length;
+    var box = $('ringkasRute');
+    if (!titik.length) {
+      box.textContent = semua.length
+        ? 'Ada ' + semua.length + ' titik, tapi semuanya berakurasi buruk. Hilangkan centang "Abaikan titik…" untuk melihatnya.'
+        : 'Tidak ada data lokasi pada tanggal ini.';
+      box.classList.remove('tersembunyi');
+      return;
+    }
+    lapisRute = L.layerGroup().addTo(peta);
+    var koor = titik.map(function (p) { return [p.lat, p.lng]; });
+    L.polyline(koor, { color: '#1f6feb', weight: 4, opacity: .85 }).addTo(lapisRute);
+    if (titik.length <= 3000) {
+      titik.forEach(function (p) {
+        L.circleMarker([p.lat, p.lng], { radius: 3, color: '#1f6feb', weight: 1, fillColor: '#fff', fillOpacity: 1 })
+          .bindTooltip(esc(jam(p.t)) + (p.acc != null ? ' · ± ' + esc(p.acc) + ' m' : ''))
+          .addTo(lapisRute);
+      });
+    }
+    var a = titik[0], z = titik[titik.length - 1];
+    L.circleMarker([a.lat, a.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#1a7f37', fillOpacity: 1 })
+      .bindTooltip('Mulai ' + esc(jam(a.t))).addTo(lapisRute);
+    L.circleMarker([z.lat, z.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#c62828', fillOpacity: 1 })
+      .bindTooltip('Akhir ' + esc(jam(z.t))).addTo(lapisRute);
+    peta.fitBounds(L.latLngBounds(koor), { padding: [40, 40], maxZoom: 17 });
+
+    box.textContent = '';
+    tambahBaris(box, 'Nama', a.nama + ' — ' + a.perangkat);
+    tambahBaris(box, 'Jumlah titik', String(titik.length) + (dibuang ? ' (' + dibuang + ' dilewati karena akurasi buruk)' : ''));
+    tambahBaris(box, 'Jarak tempuh', (jarakTotal(titik) / 1000).toFixed(2) + ' km');
+    tambahBaris(box, 'Jam', jam(a.t) + ' – ' + jam(z.t));
+    if (terpotong) tambahBaris(box, 'Catatan', 'Data sangat banyak, sebagian titik paling awal tidak ditampilkan.');
+    box.classList.remove('tersembunyi');
+    if (window.innerWidth < 900) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function tambahBaris(box, label, nilai) {
+    var d = document.createElement('div');
+    var b = document.createElement('span'); b.textContent = label + ': ';
+    var v = document.createElement('b'); v.textContent = nilai;
+    d.appendChild(b); d.appendChild(v); box.appendChild(d);
+  }
+
+  function hapusRute() {
+    if (lapisRute) { peta.removeLayer(lapisRute); lapisRute = null; }
+    sembunyikan('ringkasRute');
+  }
+
+  // ===== Excel =====
+  function unduhExcel() {
+    sembunyikan('galatExcel');
+    if (typeof XLSX === 'undefined') { tampil('galatExcel', 'Pustaka Excel belum termuat. Periksa koneksi lalu muat ulang halaman.'); return; }
+    var m = $('exMulai').value, z = $('exAkhir').value;
+    if (!m || !z) { tampil('galatExcel', 'Isi tanggal mulai dan akhir.'); return; }
+    var mulai = awalHari(m), akhir = awalHari(z) + 24 * 3600 * 1000 - 1;
+    if (akhir < mulai) { tampil('galatExcel', 'Tanggal akhir harus setelah tanggal mulai.'); return; }
+    $('btnExcel').disabled = true; $('btnExcel').textContent = 'Menyiapkan…';
+    panggil('riwayat', { pin: pin, id: $('exAlat').value, mulai: mulai, akhir: akhir }, function (res) {
+      $('btnExcel').disabled = false; $('btnExcel').textContent = 'Download Excel';
+      try {
+        buatExcel(res.titik, m, z);
+        if (res.terpotong) tampil('galatExcel', 'Data terlalu banyak; file hanya berisi 50.000 titik terbaru. Persempit tanggalnya.');
+      } catch (e) {
+        tampil('galatExcel', 'Download diblokir browser. Pakai link Google Sheet di bawah (File > Download > Excel). Detail: ' + e.message);
+      }
+    }, function (pesan) {
+      $('btnExcel').disabled = false; $('btnExcel').textContent = 'Download Excel';
+      tampil('galatExcel', pesan);
+    });
+  }
+
+  function buatExcel(titik, m, z) {
+    var wb = XLSX.utils.book_new();
+
+    var riwayat = [['Tanggal', 'Jam', 'Nama', 'Perangkat', 'Latitude', 'Longitude', 'Akurasi (m)', 'Baterai (%)', 'Google Maps', 'Waktu Diterima']];
+    titik.forEach(function (p) {
+      riwayat.push([tgl(p.t), jam(p.t), p.nama, p.perangkat, p.lat, p.lng,
+        p.acc == null ? '' : p.acc, p.baterai == null ? '' : p.baterai,
+        'https://maps.google.com/?q=' + p.lat.toFixed(6) + ',' + p.lng.toFixed(6),
+        p.diterima ? tglJam(p.diterima) : '']);
+    });
+    var ws1 = XLSX.utils.aoa_to_sheet(riwayat);
+    ws1['!cols'] = [12, 10, 22, 22, 12, 12, 11, 11, 42, 20].map(function (w) { return { wch: w }; });
+    XLSX.utils.book_append_sheet(wb, ws1, 'Riwayat');
+
+    // Ringkasan per hari per perangkat
+    var grup = {};
+    titik.forEach(function (p) {
+      var k = tgl(p.t) + '|' + p.id;
+      (grup[k] = grup[k] || []).push(p);
+    });
+    var ringkas = [['Tanggal', 'Nama', 'Perangkat', 'Jumlah titik', 'Jarak tempuh (km)', 'Pertama terlihat', 'Terakhir terlihat']];
+    Object.keys(grup).sort().forEach(function (k) {
+      var g = grup[k], bagus = g.filter(function (p) { return p.acc == null || p.acc <= AKURASI_MAKS; });
+      ringkas.push([tgl(g[0].t), g[0].nama, g[0].perangkat, g.length,
+        Math.round(jarakTotal(bagus) / 10) / 100, jam(g[0].t), jam(g[g.length - 1].t)]);
+    });
+    var ws2 = XLSX.utils.aoa_to_sheet(ringkas);
+    ws2['!cols'] = [12, 22, 22, 12, 17, 15, 15].map(function (w) { return { wch: w }; });
+    XLSX.utils.book_append_sheet(wb, ws2, 'Ringkasan Harian');
+
+    var posisi = [['Nama', 'Perangkat', 'Status', 'Terakhir terlihat', 'Latitude', 'Longitude', 'Akurasi (m)', 'Baterai (%)']];
+    ((dataTerakhir && dataTerakhir.perangkat) || []).forEach(function (p) {
+      var st = statusDari(p);
+      posisi.push([p.nama, p.perangkat, st === 'aktif' ? 'Aktif' : st === 'baru' ? '≤ 30 menit' : 'Tidak aktif',
+        p.t ? tglJam(p.t) : '', p.lat, p.lng, p.acc == null ? '' : p.acc, p.baterai == null ? '' : p.baterai]);
+    });
+    var ws3 = XLSX.utils.aoa_to_sheet(posisi);
+    ws3['!cols'] = [22, 22, 12, 20, 12, 12, 11, 11].map(function (w) { return { wch: w }; });
+    XLSX.utils.book_append_sheet(wb, ws3, 'Posisi Terakhir');
+
+    XLSX.writeFile(wb, 'lokasi-tim_' + m.replace(/-/g, '') + '_' + z.replace(/-/g, '') + '.xlsx');
+  }
+
+  // ===== Salin link =====
+  function salinLink() {
+    var inp = $('linkLapor');
+    inp.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    if (!ok && navigator.clipboard) navigator.clipboard.writeText(inp.value).catch(function () {});
+    $('btnSalin').textContent = 'Tersalin';
+    setTimeout(function () { $('btnSalin').textContent = 'Salin'; }, 1500);
+  }
+
+  // ===== Pembantu =====
+  function panggil(aksi, data, sukses, gagal) {
+    if (typeof window.panggilApi !== 'function') {
+      gagal('File config.js tidak ditemukan.');
+      return;
+    }
+    window.panggilApi(aksi, data).then(sukses, function (err) {
+      gagal((err && err.message) || String(err));
+    });
+  }
+  function jarakTotal(t) {
+    var s = 0;
+    for (var i = 1; i < t.length; i++) s += jarakMeter(t[i - 1], t[i]);
+    return s;
+  }
+  function jarakMeter(a, b) {
+    var R = 6371000, rad = Math.PI / 180;
+    var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  function sejak(ms) {
+    if (!ms) return 'belum ada data';
+    var d = Math.max(0, Math.round((Date.now() + selisihJam - ms) / 1000));
+    if (d < 60) return 'baru saja';
+    if (d < 3600) return Math.floor(d / 60) + ' menit lalu';
+    if (d < 86400) return Math.floor(d / 3600) + ' jam lalu';
+    return Math.floor(d / 86400) + ' hari lalu';
+  }
+  function d2(n) { return (n < 10 ? '0' : '') + n; }
+  function jam(ms) { var d = new Date(ms); return d2(d.getHours()) + ':' + d2(d.getMinutes()) + ':' + d2(d.getSeconds()); }
+  function tgl(ms) { var d = new Date(ms); return d.getFullYear() + '-' + d2(d.getMonth() + 1) + '-' + d2(d.getDate()); }
+  function tglJam(ms) { return tgl(ms) + ' ' + jam(ms); }
+  function tglInput(d) { return d.getFullYear() + '-' + d2(d.getMonth() + 1) + '-' + d2(d.getDate()); }
+  function awalHari(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getTime(); }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function tampil(id, pesan) { $(id).textContent = pesan; $(id).classList.remove('tersembunyi'); }
+  function sembunyikan(id) { $(id).classList.add('tersembunyi'); }
+})();
+</script>
+</body>
+</html>
